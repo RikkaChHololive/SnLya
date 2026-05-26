@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dịch Ảnh</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.0/tesseract.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: sans-serif;
+    background: #f5f4f0;
+    color: #1a1a1a;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 0.82rem;
+    color: #888;
+    margin-bottom: 24px;
+  }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  select, button {
+    font-family: inherit;
+    font-size: 0.85rem;
+    border: 1.5px solid #ddd;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: white;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  select:focus, button:focus { border-color: #4a7cff; }
+
+  .btn-main {
+    background: #1a1a1a;
+    color: white;
+    border-color: #1a1a1a;
+    padding: 8px 18px;
+    font-weight: 500;
+  }
+  .btn-main:hover { background: #333; border-color: #333; }
+  .btn-main:disabled { background: #aaa; border-color: #aaa; cursor: not-allowed; }
+
+  .btn-cam {
+    background: white;
+    color: #1a1a1a;
+  }
+  .btn-cam.active { background: #ff4444; color: white; border-color: #ff4444; }
+
+  label.btn-upload {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: white;
+    color: #1a1a1a;
+    border: 1.5px solid #ddd;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  label.btn-upload:hover { border-color: #4a7cff; }
+  input[type=file] { display: none; }
+
+  .image-area {
+    background: white;
+    border: 2px dashed #ddd;
+    border-radius: 12px;
+    min-height: 300px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  .image-area.drag { border-color: #4a7cff; background: #f0f4ff; }
+
+  .drop-hint {
+    text-align: center;
+    color: #bbb;
+    pointer-events: none;
+  }
+  .drop-hint .icon { font-size: 2.5rem; margin-bottom: 8px; }
+  .drop-hint p { font-size: 0.82rem; line-height: 1.6; }
+
+  .canvas-wrap {
+    position: relative;
+    display: none;
+    line-height: 0;
+  }
+  #mainCanvas {
+    max-width: 100%;
+    display: block;
+    border-radius: 10px;
+  }
+  #boxCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    border-radius: 10px;
+  }
+
+  video#cam {
+    max-width: 100%;
+    border-radius: 10px;
+    display: none;
+  }
+
+  .progress {
+    display: none;
+    margin-bottom: 16px;
+  }
+  .progress-track {
+    height: 4px;
+    background: #eee;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: #4a7cff;
+    width: 0%;
+    transition: width 0.3s ease;
+    border-radius: 2px;
+  }
+  .progress-label {
+    font-size: 0.75rem;
+    color: #888;
+  }
+
+  .results {
+    display: none;
+  }
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .results-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #555;
+  }
+  .btn-download {
+    font-size: 0.78rem;
+    padding: 5px 10px;
+    background: white;
+    border: 1.5px solid #ddd;
+    color: #1a1a1a;
+  }
+
+  .result-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .result-card {
+    background: white;
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 1.5px solid #eee;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .result-card:hover { border-color: #4a7cff; }
+  .result-card.hl { border-color: #4a7cff; background: #f5f8ff; }
+
+  .result-num {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #4a7cff;
+    background: #eef2ff;
+    border-radius: 4px;
+    padding: 2px 6px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .result-body { flex: 1; }
+  .result-orig { font-size: 0.78rem; color: #999; margin-bottom: 3px; }
+  .result-trans { font-size: 0.88rem; font-weight: 500; color: #1a1a1a; }
+
+  .empty {
+    text-align: center;
+    color: #bbb;
+    padding: 20px;
+    font-size: 0.82rem;
+    display: none;
+  }
+
+  .error-msg {
+    background: #fff5f5;
+    border: 1.5px solid #fcc;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    color: #c00;
+    margin-bottom: 12px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>📷 Dịch văn bản </h1>
+
+  <div class="controls">
+    <label class="btn-upload">
+      Chọn ảnh
+      <input type="file" id="fileInput" accept="image/*">
+    </label>
+
+    <button class="btn-cam" id="camBtn">Camera</button>
+
+    <select id="srcLang" title="Ngôn ngữ trong ảnh">
+      <option value="eng">Tiếng Anh</option>
+      
+    </select>
+
+    <select id="tgtLang" title="Dịch sang">
+      <option value="vi">Tiếng Việt</option>
+      
+    </select>
+
+    <button class="btn-main" id="runBtn" disabled>Quét & Dịch</button>
+  </div>
+
+  <div class="error-msg" id="errMsg"></div>
+
+  <div class="image-area" id="imageArea">
+    <div class="drop-hint" id="dropHint">
+      <p>Kéo thả ảnh vào đây</p>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="mainCanvas"></canvas>
+      <canvas id="boxCanvas"></canvas>
+    </div>
+    <video id="cam" autoplay muted playsinline></video>
+  </div>
+
+  <div class="progress" id="progressEl">
+    <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+    <div class="progress-label" id="progLabel">Đang xử lý…</div>
+  </div>
+
+  <div class="results" id="resultsEl">
+    <div class="results-header">
+      <span class="results-title" id="resultsTitle">Kết quả dịch</span>
+      <button class="btn-download" id="dlBtn">⬇ Tải ảnh</button>
+    </div>
+    <div class="result-list" id="resultList"></div>
+    <div class="empty" id="emptyMsg">Không tìm thấy văn bản trong ảnh.</div>
+  </div>
+
+</div>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const camBtn = document.getElementById('camBtn');
+const runBtn = document.getElementById('runBtn');
+const imageArea = document.getElementById('imageArea');
+const dropHint = document.getElementById('dropHint');
+const canvasWrap = document.getElementById('canvasWrap');
+const mainCanvas = document.getElementById('mainCanvas');
+const boxCanvas = document.getElementById('boxCanvas');
+const camEl = document.getElementById('cam');
+const progressEl = document.getElementById('progressEl');
+const progFill = document.getElementById('progFill');
+const progLabel = document.getElementById('progLabel');
+const resultsEl = document.getElementById('resultsEl');
+const resultList = document.getElementById('resultList');
+const resultsTitle = document.getElementById('resultsTitle');
+const emptyMsg = document.getElementById('emptyMsg');
+const dlBtn = document.getElementById('dlBtn');
+const errMsg = document.getElementById('errMsg');
+
+const ctx = mainCanvas.getContext('2d');
+const bctx = boxCanvas.getContext('2d');
+
+let currentImg = null;
+let camStream = null;
+let cameraOn = false;
+let allResults = [];
+
+fileInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+imageArea.addEventListener('dragover', e => { e.preventDefault(); imageArea.classList.add('drag'); });
+imageArea.addEventListener('dragleave', () => imageArea.classList.remove('drag'));
+imageArea.addEventListener('drop', e => {
+  e.preventDefault(); imageArea.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+});
+
+document.addEventListener('paste', e => {
+  const item = [...e.clipboardData.items].find(i => i.type.startsWith('image/'));
+  if (item) loadFile(item.getAsFile());
+});
+
+camBtn.addEventListener('click', () => cameraOn ? stopCam() : startCam());
+
+async function startCam() {
+  try {
+camStream = await navigator.mediaDevices.getUserMedia({ video: true });  
+  camEl.srcObject = camStream;
+    camEl.style.display = 'block';
+    canvasWrap.style.display = 'none';
+    dropHint.style.display = 'none';
+    camBtn.textContent = '⏹ Dừng';
+    camBtn.classList.add('active');
+    cameraOn = true;
+    runBtn.disabled = false;
+    showErr('');
+  } catch {
+    showErr('Không thể truy cập camera.');
+  }
+}
+
+function stopCam() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null;
+  camEl.style.display = 'none';
+  camBtn.textContent = '📷 Camera';
+  camBtn.classList.remove('active');
+  cameraOn = false;
+  if (!currentImg) { dropHint.style.display = ''; runBtn.disabled = true; }
+}
+
+function loadFile(file) {
+  stopCam();
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      currentImg = img;
+      mainCanvas.width = img.width;
+      mainCanvas.height = img.height;
+      boxCanvas.width = img.width;
+      boxCanvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      canvasWrap.style.display = 'block';
+      dropHint.style.display = 'none';
+      runBtn.disabled = false;
+      resultsEl.style.display = 'none';
+      resultList.innerHTML = '';
+      bctx.clearRect(0, 0, boxCanvas.width, boxCanvas.height);
+      showErr('');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+runBtn.addEventListener('click', async () => {
+  if (cameraOn) {
+    const tmp = document.createElement('canvas');
+    tmp.width = camEl.videoWidth; tmp.height = camEl.videoHeight;
+    tmp.getContext('2d').drawImage(camEl, 0, 0);
+    const img = new Image();
+    await new Promise(r => { img.onload = r; img.src = tmp.toDataURL(); });
+    currentImg = img;
+    mainCanvas.width = img.width; mainCanvas.height = img.height;
+    boxCanvas.width = img.width; boxCanvas.height = img.height;
+    ctx.drawImage(img, 0, 0);
+    canvasWrap.style.display = 'block';
+    stopCam();
+  }
+
+  if (!currentImg) return;
+
+  runBtn.disabled = true;
+  progressEl.style.display = 'block';
+  resultsEl.style.display = 'none';
+  resultList.innerHTML = '';
+  bctx.clearRect(0, 0, boxCanvas.width, boxCanvas.height);
+  showErr('');
+  allResults = [];
+
+  try {
+    setProgress(5, 'Đang nhận dạng chữ…');
+    const srcLang = document.getElementById('srcLang').value;
+    const worker = await Tesseract.createWorker(srcLang, 1, {
+      logger: m => {
+        if (m.status === 'recognizing text')
+          setProgress(5 + m.progress * 50, `OCR: ${Math.round(m.progress * 100)}%`);
+      }
+    });
+    const { data } = await worker.recognize(mainCanvas);
+    await worker.terminate();
+
+    const lines = groupToLines(data.words.filter(w => w.confidence > 35 && w.text.trim().length > 0));
+
+    if (!lines.length) {
+      setProgress(100, 'Xong');
+      resultsEl.style.display = 'block';
+      emptyMsg.style.display = 'block';
+      progressEl.style.display = 'none';
+      runBtn.disabled = false;
+      return;
+    }
+
+    const tgt = document.getElementById('tgtLang').value;
+    for (let i = 0; i < lines.length; i++) {
+      setProgress(55 + (i / lines.length) * 40, `Dịch ${i+1}/${lines.length}…`);
+      lines[i].trans = await translate(lines[i].text, tgt);
+      await sleep(80);
+    }
+
+    allResults = lines;
+    setProgress(100, 'Hoàn thành!');
+
+    ctx.drawImage(currentImg, 0, 0);
+    drawResults(lines);
+
+    showResultList(lines);
+    resultsEl.style.display = 'block';
+    emptyMsg.style.display = 'none';
+    resultsTitle.textContent = `Kết quả dịch (${lines.length} đoạn)`;
+
+  } catch(e) {
+    showErr('Lỗi: ' + e.message);
+  }
+
+  setTimeout(() => progressEl.style.display = 'none', 1500);
+  runBtn.disabled = false;
+});
+
+function drawResults(lines) {
+  bctx.clearRect(0, 0, boxCanvas.width, boxCanvas.height);
+  lines.forEach((line, i) => {
+    const { x0, y0, x1, y1 } = line.bbox;
+    const w = x1 - x0, h = y1 - y0;
+
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.fillRect(x0, y0, w, h);
+
+    const fs = Math.max(11, Math.min(h * 0.72, 20));
+    ctx.save();
+    ctx.font = `600 ${fs}px "Be Vietnam Pro", sans-serif`;
+    ctx.fillStyle = '#1a3aff';
+    ctx.textBaseline = 'top';
+    wrapText(ctx, line.trans || line.text, x0 + 2, y0 + 2, w - 4, fs + 3);
+    ctx.restore();
+
+    bctx.save();
+    bctx.strokeStyle = '#4a7cff';
+    bctx.lineWidth = 1.5;
+    bctx.setLineDash([5, 3]);
+    bctx.strokeRect(x0, y0, w, h);
+    bctx.restore();
+  });
+}
+
+function showResultList(lines) {
+  resultList.innerHTML = '';
+  lines.forEach((line, i) => {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.innerHTML = `
+      <span class="result-num">${i+1}</span>
+      <div class="result-body">
+        <div class="result-orig">${esc(line.text)}</div>
+        <div class="result-trans">${esc(line.trans || '—')}</div>
+      </div>`;
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.result-card').forEach(c => c.classList.remove('hl'));
+      card.classList.add('hl');
+      const { x0, y0, x1, y1 } = line.bbox;
+      bctx.save();
+      bctx.fillStyle = 'rgba(74,124,255,0.2)';
+      bctx.fillRect(x0, y0, x1-x0, y1-y0);
+      bctx.restore();
+      setTimeout(() => drawResults(allResults), 700);
+    });
+    resultList.appendChild(card);
+  });
+}
+
+dlBtn.addEventListener('click', () => {
+  const out = document.createElement('canvas');
+  out.width = mainCanvas.width; out.height = mainCanvas.height;
+  const o = out.getContext('2d');
+  o.drawImage(mainCanvas, 0, 0);
+  o.drawImage(boxCanvas, 0, 0);
+  const a = document.createElement('a');
+  a.download = 'translated.png';
+  a.href = out.toDataURL();
+  a.click();
+});
+
+function groupToLines(words) {
+  if (!words.length) return [];
+  words.sort((a, b) => a.bbox.y0 - b.bbox.y0);
+  const lines = [];
+  let cur = [words[0]];
+  for (let i = 1; i < words.length; i++) {
+    const prev = cur[cur.length - 1];
+    if (words[i].bbox.y0 < prev.bbox.y1 - 5) cur.push(words[i]);
+    else { lines.push(makeLine(cur)); cur = [words[i]]; }
+  }
+  lines.push(makeLine(cur));
+  return lines;
+}
+
+function makeLine(words) {
+  return {
+    text: words.map(w => w.text).join(' '),
+    bbox: {
+      x0: Math.min(...words.map(w => w.bbox.x0)),
+      y0: Math.min(...words.map(w => w.bbox.y0)),
+      x1: Math.max(...words.map(w => w.bbox.x1)),
+      y1: Math.max(...words.map(w => w.bbox.y1)),
+    }
+  };
+}
+
+async function translate(text, tgt) {
+  const src = { eng:'en'}[document.getElementById('srcLang').value] || 'en';
+  try {
+    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${src}|${tgt}`);
+    const d = await r.json();
+    return d.responseStatus === 200 ? d.responseData.translatedText : text;
+  } catch { return text; }
+}
+
+function wrapText(ctx, text, x, y, maxW, lh) {
+  const words = text.split(' ');
+  let line = '';
+  let cy = y;
+  for (const word of words) {
+    const test = line + word + ' ';
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line.trim(), x, cy);
+      line = word + ' ';
+      cy += lh;
+    } else line = test;
+  }
+  ctx.fillText(line.trim(), x, cy);
+}
+
+function setProgress(pct, label) {
+  progFill.style.width = pct + '%';
+  progLabel.textContent = label;
+}
+
+function showErr(msg) {
+  errMsg.textContent = msg;
+  errMsg.style.display = msg ? 'block' : 'none';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>
